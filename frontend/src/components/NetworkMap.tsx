@@ -1,6 +1,20 @@
 import { Share2, Globe, Server, Activity, X, Plus } from 'lucide-react';
-import ForceGraph2D from 'react-force-graph-2d';
+import ForceGraph2D, { ForceGraphMethods } from 'react-force-graph-2d';
 import { useMemo, useRef, useEffect, useState, useLayoutEffect } from 'react';
+
+interface GraphNode {
+  id: string;
+  name: string;
+  group: number;
+  val: number;
+  color: string;
+}
+
+interface GraphLink {
+  source: string;
+  target: string;
+  color: string;
+}
 
 interface NetworkMapProps {
   isOpen: boolean;
@@ -11,14 +25,13 @@ interface NetworkMapProps {
 }
 
 export const NetworkMap: React.FC<NetworkMapProps> = ({ isOpen, onClose, peers, onAddPeer, isDarkMode }) => {
-  const fgRef = useRef<any>(null);
+  const fgRef = useRef<ForceGraphMethods<GraphNode, GraphLink> | undefined>(undefined);
   const [dimensions, setDimensions] = useState({ width: 0, height: 250 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Use a stable array of unique peers to prevent unnecessary re-renders
-  const uniquePeers = useMemo(() => {
-    return Array.from(new Set(peers));
-  }, [Array.from(new Set(peers)).sort().join(',')]);
+  const peerKey = JSON.stringify(Array.from(new Set(peers)).sort());
+  const uniquePeers = useMemo<string[]>(() => JSON.parse(peerKey), [peerKey]);
 
   const graphData = useMemo(() => {
     // Resolve CSS variables for the canvas
@@ -126,9 +139,9 @@ export const NetworkMap: React.FC<NetworkMapProps> = ({ isOpen, onClose, peers, 
               height={dimensions.height}
               graphData={graphData}
               nodeLabel="name"
-              nodeColor={node => (node as any).color}
+              nodeColor={node => (node as GraphNode).color}
               nodeRelSize={3}
-              linkColor={link => (link as any).color}
+              linkColor={link => (link as GraphLink).color}
               linkWidth={2}
               d3VelocityDecay={0.3}
               enableNodeDrag={true}

@@ -26,13 +26,25 @@ export interface Block {
   nonce: number;
 }
 
+function initSavedWallet() {
+  const savedPrivateKey = localStorage.getItem('walletPrivateKey');
+  if (savedPrivateKey) {
+    const key = ec.keyFromPrivate(savedPrivateKey);
+    return { key, address: key.getPublic('hex') };
+  }
+  const key = ec.genKeyPair();
+  localStorage.setItem('walletPrivateKey', key.getPrivate('hex'));
+  return { key, address: key.getPublic('hex') };
+}
+
 export function useBlockchain() {
   // Wallet State
-  const [keyPair, setKeyPair] = useState<any>(null);
-  const [walletAddress, setWalletAddress] = useState('');
+  const [initialWallet] = useState(() => initSavedWallet());
+  const [keyPair, setKeyPair] = useState<EC.KeyPair | null>(initialWallet.key);
+  const [walletAddress, setWalletAddress] = useState(initialWallet.address);
   const [balance, setBalance] = useState(0);
   const [walletType, setWalletType] = useState<'saved' | 'temporary'>('saved');
-  const [hasSavedWallet, setHasSavedWallet] = useState(false);
+  const [hasSavedWallet, setHasSavedWallet] = useState(true);
 
   // Blockchain State
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -46,30 +58,15 @@ export function useBlockchain() {
   const [success, setSuccess] = useState('');
 
   // Helper for consistent error handling (including rate limits)
-  const handleApiError = useCallback((err: any, fallback: string) => {
-    if (err.response?.status === 429) {
-      return err.response.data?.error || 'Too many requests. Please slow down.';
+  const handleApiError = useCallback((err: unknown, fallback: string) => {
+    if (axios.isAxiosError(err)) {
+      const data = err.response?.data as { error?: string; message?: string } | undefined;
+      if (err.response?.status === 429) {
+        return data?.error || 'Too many requests. Please slow down.';
+      }
+      return data?.error || data?.message || fallback;
     }
-    return err.response?.data?.error || err.response?.data?.message || fallback;
-  }, []);
-
-  // Initialize Wallet
-  useEffect(() => {
-    const savedPrivateKey = localStorage.getItem('walletPrivateKey');
-    if (savedPrivateKey) {
-      const key = ec.keyFromPrivate(savedPrivateKey);
-      setKeyPair(key);
-      setWalletAddress(key.getPublic('hex'));
-      setWalletType('saved');
-      setHasSavedWallet(true);
-    } else {
-      const key = ec.genKeyPair();
-      localStorage.setItem('walletPrivateKey', key.getPrivate('hex'));
-      setKeyPair(key);
-      setWalletAddress(key.getPublic('hex'));
-      setWalletType('saved');
-      setHasSavedWallet(true);
-    }
+    return fallback;
   }, []);
 
   const generateSavedWallet = useCallback(() => {
@@ -149,9 +146,16 @@ export function useBlockchain() {
   }, [walletAddress]);
 
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(() => fetchData(true), 3000);
-    return () => clearInterval(interval);
+    const timeoutId = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    const interval = setInterval(() => {
+      void fetchData(true);
+    }, 3000);
+    return () => {
+      clearTimeout(timeoutId);
+      clearInterval(interval);
+    };
   }, [fetchData]);
 
   const sendTransaction = async (recipient: string, amount: number, fee: number) => {
@@ -178,7 +182,7 @@ export function useBlockchain() {
       fetchData();
       setTimeout(() => setSuccess(''), 5000);
       return true;
-    } catch (err: any) {
+    } catch (err) {
       setError(handleApiError(err, 'Failed to submit transaction.'));
       setTimeout(() => setError(''), 5000);
       return false;
@@ -219,7 +223,7 @@ export function useBlockchain() {
       const response = await axios.post(`${API_BASE}/reset`);
       setSuccess(response.data.message);
       await fetchData();
-    } catch (err: any) {
+    } catch (err) {
       setError(handleApiError(err, 'Failed to reset blockchain.'));
     } finally {
       setIsLoading(false);

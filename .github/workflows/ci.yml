@@ -51,15 +51,25 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      # Non-blocking until pre-existing eslint errors in frontend/src are resolved
       - name: Lint frontend
         working-directory: frontend
         run: npm run lint
-        continue-on-error: true
 
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+      - name: Verify react and react-dom versions match
+        working-directory: frontend
+        run: |
+          node -e "
+            const r = require('./node_modules/react/package.json').version;
+            const d = require('./node_modules/react-dom/package.json').version;
+            if (r !== d) {
+              console.error('Version mismatch:', { react: r, 'react-dom': d });
+              process.exit(1);
+            }
+          "
 
   # ── Docker ───────────────────────────────────────────────────────────────
   docker:
