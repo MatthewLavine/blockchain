@@ -1,12 +1,12 @@
 import React from 'react';
 import { History, Cpu, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Block } from '../hooks/useBlockchain';
+import { Block, Transaction } from '../hooks/useBlockchain';
 
 interface ActivityListProps {
   blocks: Block[];
   walletAddress: string;
-  onTransactionClick: (tx: any) => void;
+  onTransactionClick: (tx: Transaction) => void;
 }
 
 export const ActivityList: React.FC<ActivityListProps> = ({ blocks, walletAddress, onTransactionClick }) => {
